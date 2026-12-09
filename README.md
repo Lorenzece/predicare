@@ -117,4 +117,3 @@ python -m pip install -r requirements-notebooks.txt
 python -m unittest discover -s tests -v
 ```
 
-On peut vérifier la démo en ouvrant `INCAGI_036` ou `INCAGI_043` dans le site, en lançant l’analyse puis en retrouvant son entrée dans Parcours de soins.
