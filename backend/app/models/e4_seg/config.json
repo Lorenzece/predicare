@@ -1,0 +1,13 @@
+{
+  "seed": 20261011,
+  "image_size": 256,
+  "batch_size": 4,
+  "epochs_requested": 60,
+  "patience": 12,
+  "learning_rate": 0.0003,
+  "train_mean": 0.2503147705879351,
+  "train_std": 0.18044676950268995,
+  "loss": "MONAI DiceCELoss excluding background",
+  "selection": "validation mean rectum/tumour Dice",
+  "augmentations": "horizontal flip, rotation +/-10 degrees, brightness/contrast +/-10%; train only"
+}

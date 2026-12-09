@@ -1,0 +1,26 @@
+name: greccar-v9
+services:
+  backend:
+    build: ./backend
+    environment:
+      GRECCAR_DATA_DIR: /data
+      GRECCAR_CARE_SCENARIOS: ${GRECCAR_CARE_SCENARIOS:-1}
+      GRECCAR_SECURE_COOKIES: ${GRECCAR_SECURE_COOKIES:-0}
+      GRECCAR_ALLOWED_ORIGINS: ${GRECCAR_ALLOWED_ORIGINS:-}
+    volumes:
+      - greccar-data:/data
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+  frontend:
+    build: ./frontend
+    ports:
+      - "${GRECCAR_BIND:-127.0.0.1}:${GRECCAR_PORT:-3901}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+volumes:
+  greccar-data:

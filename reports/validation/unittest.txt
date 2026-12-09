@@ -1,0 +1,11 @@
+test_assemble_checks_identifiers_and_binary_targets (test_notebooks.CohortTests.test_assemble_checks_identifiers_and_binary_targets) ... ok
+test_assemble_checks_reference_counts (test_notebooks.CohortTests.test_assemble_checks_reference_counts) ... ok
+test_reference_reads_backend_then_prefers_local_override (test_notebooks.CohortTests.test_reference_reads_backend_then_prefers_local_override) ... ok
+test_http_check_validates_homepage_and_api (test_notebooks.SiteTests.test_http_check_validates_homepage_and_api) ... ok
+test_preflight_requires_inference_files (test_notebooks.SiteTests.test_preflight_requires_inference_files) ... ok
+test_start_runs_compose_only (test_notebooks.SiteTests.test_start_runs_compose_only) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.546s
+
+OK
