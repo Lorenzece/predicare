@@ -1,0 +1,15 @@
+{
+  "best_epoch": 56,
+  "best_validation_mean_dice": 0.6595340425791175,
+  "test_n": 54,
+  "test_dice_rectum_mean": 0.6829372345823261,
+  "test_dice_rectum_median": 0.6910078322646569,
+  "test_dice_tumour_mean": 0.6440670950817359,
+  "test_dice_tumour_median": 0.7059122481984195,
+  "test_hd95_rectum_pixels_median": 27.418116333042814,
+  "test_hd95_tumour_pixels_median": 38.848054560642005,
+  "test_tumour_detection_sensitivity": 1.0,
+  "test_tumour_dice_zero_rate": 0.0,
+  "elapsed_minutes": 4.406045268333401,
+  "warning": "HD95 is in 512x512 image pixels because physical spacing is absent from the PNG dataset."
+}

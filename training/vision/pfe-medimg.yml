@@ -1,0 +1,16 @@
+name: pfe-medimg
+channels:
+  - defaults
+dependencies:
+  - python=3.11
+  - ipykernel
+  - pip
+  - pip:
+      - --extra-index-url https://download.pytorch.org/whl/cu128
+      - torch==2.11.0+cu128
+      - torchvision==0.26.0+cu128
+      - nnunetv2==2.8.1
+      - monai==1.6.1
+      - SimpleITK==2.5.6
+      - nibabel==5.4.2
+      - Cython==3.3.0

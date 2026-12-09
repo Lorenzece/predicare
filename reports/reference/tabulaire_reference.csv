@@ -1,0 +1,3 @@
+modele,cohorte,objectif_specificite,patients,pcr_positives,AUC_moyenne,sensibilite_moyenne,specificite_moyenne
+Deep Learning,INCAGI + TRIUNITE,0.85,116,42,0.8655083655083654,0.7047619047619047,0.8918918918918919
+XGBoost,INCAGI + TRIUNITE,0.85,116,42,0.8583655083655083,0.5857142857142857,0.8702702702702704
