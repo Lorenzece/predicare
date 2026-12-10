@@ -32,7 +32,8 @@ def test_protected_and_login():
         pid=created.json()['id']
         assert cli.get('/api/patients?cohort=TRIUNITE').json()['total']==1
         assert cli.post(f'/api/patients/{pid}/predict',headers=headers).status_code==200
-        assert len(cli.get(f'/api/patients/{pid}/history').json())==2
+        assert len(cli.get(f'/api/patients/{pid}/history').json())==1
+        assert cli.get(f'/api/patients/{pid}/history').json()[0]['model']=='deep_learning'
         assert cli.get('/api/export-csv').status_code==404
         assert cli.delete(f'/api/patients/{pid}',headers=headers).status_code==200
         assert cli.get('/api/patients?cohort=TRIUNITE').json()['total']==0

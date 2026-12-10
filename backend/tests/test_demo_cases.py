@@ -9,6 +9,11 @@ from app.main import app, startup, REFERENCE, imaging_file_path, analysis_run, A
 from app.db import SessionLocal, Patient, ImagingStudy
 from app.demo_cases import CASES, NOTE
 from app.engine import infer
+import app.main as main
+def dl_only(kind, row):
+    assert kind == 'deep_learning', 'Unexpected inference: ' + kind
+    return infer(kind, row)
+main.infer = dl_only
 from app.demo_cases import demo_inputs
 from app.auth import admin, admin_write
 app.dependency_overrides[admin] = lambda: {'username':'demo-test'}
@@ -24,14 +29,14 @@ with TestClient(app) as cli:
     for name, expected, filename in CASES:
         pk, data=rows[name]
         assert 'target' not in data and 'uid' not in data and data['source_dataset']=='DEMO'
-        response=cli.post('/api/analysis-runs',json={'source_type':'saved','source_key':str(pk),'data':data,'model':'both'})
+        response=cli.post('/api/analysis-runs',json={'source_type':'saved','source_key':str(pk),'data':data,'model':'deep_learning'})
         assert response.status_code==201,response.text
-        result=response.json()['results']; a,b=[result[k] for k in ('xgboost','deep_learning')]
+        result=response.json()['results']; assert set(result)=={'deep_learning'}; b=result['deep_learning']
         assert b['model_version']=='PREDICARE-V2-15-LOGIT'
-        if expected is None: assert a['information']['insufficient'] and b['information']['insufficient']
+        if expected is None: assert b['information']['insufficient']
         else:
-            assert not a['information']['insufficient'] and not b['information']['insufficient']
-            assert (a['positive'],b['positive'])==expected
+            assert not b['information']['insufficient']
+            assert b['positive']==expected
         images=cli.get('/api/images',params={'source_type':'saved','source_key':str(pk)}).json()['items']
         assert len(images)==1 and images[0]['metadata_json']['association_note']==NOTE
         image=cli.get('/api/images/'+str(images[0]['id'])+'/file')

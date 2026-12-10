@@ -1,0 +1,346 @@
+{
+  "version": "V2-DIRECT-CORRECTNESS-1",
+  "features": [
+    "margin",
+    "coverage",
+    "extra_coverage",
+    "post_coverage",
+    "positive",
+    "tri",
+    "positive_tri"
+  ],
+  "intercept": 1.183713484989002,
+  "coefficients": [
+    0.4173360459025996,
+    0.06873115075033452,
+    0.0,
+    0.1290748693844182,
+    -0.12379967809317874,
+    -0.5440435951726196,
+    0.19641756099003221
+  ],
+  "groups": {
+    "INCAGI": {
+      "legacy": [
+        {
+          "key": "age",
+          "idx": [
+            0
+          ],
+          "weight": 1.728646520094938,
+          "all": false
+        },
+        {
+          "key": "sex",
+          "idx": [
+            1
+          ],
+          "weight": 2.2265754220051592,
+          "all": false
+        },
+        {
+          "key": "ct_pre",
+          "idx": [
+            2
+          ],
+          "weight": 1.936121757871217,
+          "all": false
+        },
+        {
+          "key": "cn_pre",
+          "idx": [
+            3
+          ],
+          "weight": 1.7037351978374966,
+          "all": false
+        },
+        {
+          "key": "distance",
+          "idx": [
+            5
+          ],
+          "weight": 2.4133557410937385,
+          "all": false
+        },
+        {
+          "key": "treatment",
+          "idx": [
+            10,
+            11,
+            12,
+            13
+          ],
+          "weight": 3.0,
+          "all": true
+        },
+        {
+          "key": "capecitabine",
+          "idx": [
+            14
+          ],
+          "weight": 2.224728367509048,
+          "all": false
+        },
+        {
+          "key": "fu5",
+          "idx": [
+            15
+          ],
+          "weight": 2.2347656757810572,
+          "all": false
+        },
+        {
+          "key": "dose",
+          "idx": [
+            16
+          ],
+          "weight": 2.328833984154939,
+          "all": false
+        },
+        {
+          "key": "disappearance",
+          "idx": [
+            20
+          ],
+          "weight": 2.852941371490867,
+          "all": false
+        }
+      ],
+      "extra": [
+        {
+          "key": "bmi",
+          "idx": [
+            24
+          ],
+          "weight": 1.0,
+          "all": false
+        },
+        {
+          "key": "cea_value+cea_high",
+          "idx": [
+            25,
+            26
+          ],
+          "weight": 1.0,
+          "all": false
+        },
+        {
+          "key": "obstruction",
+          "idx": [
+            28
+          ],
+          "weight": 1.0,
+          "all": false
+        },
+        {
+          "key": "emvi_any",
+          "idx": [
+            29
+          ],
+          "weight": 1.0,
+          "all": false
+        },
+        {
+          "key": "crm_pre_pos",
+          "idx": [
+            30
+          ],
+          "weight": 1.0,
+          "all": false
+        },
+        {
+          "key": "chemo_cycles",
+          "idx": [
+            31
+          ],
+          "weight": 1.0,
+          "all": false
+        }
+      ]
+    },
+    "TRIUNITE": {
+      "legacy": [
+        {
+          "key": "age",
+          "idx": [
+            0
+          ],
+          "weight": 1.391614136882139,
+          "all": false
+        },
+        {
+          "key": "sex",
+          "idx": [
+            1
+          ],
+          "weight": 1.6070370020255504,
+          "all": false
+        },
+        {
+          "key": "ct_pre",
+          "idx": [
+            2
+          ],
+          "weight": 1.5630888817999615,
+          "all": false
+        },
+        {
+          "key": "cn_pre",
+          "idx": [
+            3
+          ],
+          "weight": 1.5921163157726204,
+          "all": false
+        },
+        {
+          "key": "tumor_size_pre",
+          "idx": [
+            4
+          ],
+          "weight": 2.123228763901687,
+          "all": false
+        },
+        {
+          "key": "distance",
+          "idx": [
+            5
+          ],
+          "weight": 1.682276512843204,
+          "all": false
+        },
+        {
+          "key": "location",
+          "idx": [
+            6,
+            7,
+            8
+          ],
+          "weight": 2.0752563903642915,
+          "all": true
+        },
+        {
+          "key": "ecog",
+          "idx": [
+            9
+          ],
+          "weight": 1.6653874257219043,
+          "all": false
+        },
+        {
+          "key": "treatment",
+          "idx": [
+            10,
+            11,
+            12,
+            13
+          ],
+          "weight": 2.6031865358193267,
+          "all": true
+        },
+        {
+          "key": "capecitabine",
+          "idx": [
+            14
+          ],
+          "weight": 1.7993409429445841,
+          "all": false
+        },
+        {
+          "key": "fu5",
+          "idx": [
+            15
+          ],
+          "weight": 1.4274284586394046,
+          "all": false
+        },
+        {
+          "key": "dose",
+          "idx": [
+            16
+          ],
+          "weight": 2.566165140857348,
+          "all": false
+        },
+        {
+          "key": "post_geom",
+          "idx": [
+            17,
+            18,
+            19
+          ],
+          "weight": 2.72817709498466,
+          "all": false
+        },
+        {
+          "key": "disappearance",
+          "idx": [
+            20
+          ],
+          "weight": 2.5143056323682456,
+          "all": false
+        },
+        {
+          "key": "endoscopy",
+          "idx": [
+            21
+          ],
+          "weight": 2.611214067661069,
+          "all": false
+        },
+        {
+          "key": "recist",
+          "idx": [
+            22
+          ],
+          "weight": 3.0,
+          "all": false
+        }
+      ],
+      "extra": []
+    }
+  },
+  "validation": [
+    {
+      "scope": "natural",
+      "rows": 1160,
+      "patients": 116,
+      "accuracy": 0.8508620689655172,
+      "mean_confidence": 0.8221879479593935,
+      "brier": 0.126161746997538,
+      "log_loss": 0.42159477139407664
+    },
+    {
+      "scope": "masked",
+      "rows": 3395,
+      "patients": 116,
+      "accuracy": 0.8106038291605302,
+      "mean_confidence": 0.8106682019870394,
+      "brier": 0.14652025236180943,
+      "log_loss": 0.46636374480126636
+    },
+    {
+      "scope": "all",
+      "rows": 4555,
+      "patients": 116,
+      "accuracy": 0.8208562019758507,
+      "mean_confidence": 0.8136018804344446,
+      "brier": 0.14133564945894336,
+      "log_loss": 0.4549626450971303
+    }
+  ],
+  "seeds": [
+    11,
+    23,
+    37,
+    51,
+    79,
+    101,
+    131,
+    173,
+    211,
+    257
+  ],
+  "outer_folds": 45,
+  "n_patients": 116,
+  "method": "Regularized direct correctness; nested OOF and synthetic group omissions. No independent clinical validation."
+}

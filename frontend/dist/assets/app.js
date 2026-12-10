@@ -43647,7 +43647,7 @@ const displayCohort = c => LEGACY_COHORT[c] || c || '—';
 const names = { ...Object.fromEntries(FORM.map(f => [f.key, f.label])), tx_crt_only: 'Type de traitement', tx_consolidation: 'Consolidation', tx_induction: 'Induction', tx_other: 'Autre traitement' };
 const analysisLabel = r => r.information?.insufficient
     ? 'Résultat non interprétable'
-    : r.positive ? 'Signal favorable' : 'Signal défavorable';
+    : r.positive ? 'Signal favorable au Watch & Wait' : 'Signal défavorable au Watch & Wait';
 const analysisSymbol = r => r.information?.insufficient ? '?' : r.positive ? '✓' : '×';
 const features = new Set([...ASSETS.features, 'bmi', 'cea_value', 'cea_high', 'ca199_high', 'obstruction', 'emvi_any', 'crm_pre_pos', 'chemo_cycles']);
 const fieldParts = { treatment: ['tx_crt_only', 'tx_consolidation', 'tx_induction', 'tx_other'], rectal_location: ['rectal_lower', 'rectal_middle', 'rectal_upper'] };
@@ -43769,8 +43769,8 @@ catch (e) {
             Math.abs(x.value).toFixed(3)))),
     React.createElement("p", { className: "footnote" }, "Contribution au score du mod\u00E8le, et non pourcentage de confiance.")); }
 function Results({ results, row }) {
-    const models = [['xgboost', 'XGBoost'], ['deep_learning', 'Deep Learning']];
-    return (React.createElement("div", { className: "results-grid" }, models.filter(([key]) => results[key]).map(([key, name]) => {
+    const models = [['deep_learning', 'Deep Learning']];
+    return (React.createElement("div", { className: "results-grid", style: { gridTemplateColumns: "1fr" } }, models.filter(([key]) => results[key]).map(([key, name]) => {
         const result = results[key];
         const insufficient = result.information?.insufficient;
         const isV2 = result.model_version === 'PREDICARE-V2-15-LOGIT';
@@ -43782,12 +43782,11 @@ function Results({ results, row }) {
             React.createElement("h3", { className: "result-verdict" },
                 React.createElement("span", { className: "result-symbol", "aria-hidden": "true" }, analysisSymbol(result)),
                 analysisLabel(result)),
-            React.createElement("span", { className: "result-label" }, isV2 ? 'Score pCR (non calibré)' : 'Confiance du modèle'),
-            React.createElement("strong", { className: "confidence" }, percent(isV2 ? (insufficient ? null : result.score) : result.confidence)),
-            isV2 && React.createElement("p", { className: "footnote" },
-                "Score exp\u00E9rimental, pas une probabilit\u00E9 clinique valid\u00E9e. Seuil : ",
-                percent(result.threshold),
-                "."),
+            React.createElement("span", { className: "result-label" }, "Confiance du mod\u00E8le"),
+            React.createElement("strong", { className: "confidence" }, percent(insufficient ? null : result.confidence)),
+            isV2 && !insufficient && React.createElement("p", { className: "footnote" },
+                "Confiance estim\u00E9e dans le signal affich\u00E9, selon les donn\u00E9es disponibles. Ce n\u2019est pas une probabilit\u00E9 de gu\u00E9rison.",
+                result.information?.caution ? ' Informations partielles : interpréter avec prudence.' : ''),
             !insufficient && React.createElement(ShapFactors, { row: row, model: key, result: result })));
     })));
 }
@@ -43883,10 +43882,10 @@ function Timeline({ runs, decisions, tasks, onTask }) { const entries = [...runs
         React.createElement("strong", null, x.kind === 'analyse' ? 'Analyse IA' : x.kind === 'decision' ? 'Décision médicale' : 'Étape du parcours'),
         React.createElement("time", null, dateText(x.time))),
     x.kind === 'analyse' ? React.createElement(React.Fragment, null,
-        React.createElement("div", { className: "timeline-models" }, Object.entries(x.item.results).map(([k, r]) => React.createElement("div", { className: 'timeline-model ' + (r.information?.insufficient ? 'result-uncertain' : r.positive ? 'result-positive' : 'result-negative'), key: k },
-            React.createElement("b", null, k === 'xgboost' ? 'XGBoost' : 'Deep Learning'),
+        React.createElement("div", { className: "timeline-models", style: { gridTemplateColumns: "1fr" } }, Object.entries(x.item.results || {}).filter(([k]) => k === 'deep_learning').map(([k, r]) => React.createElement("div", { className: 'timeline-model ' + (r.information?.insufficient ? 'result-uncertain' : r.positive ? 'result-positive' : 'result-negative'), key: k },
+            React.createElement("b", null, "Deep Learning"),
             React.createElement("span", null, analysisLabel(r)),
-            React.createElement("span", null, r.model_version === 'PREDICARE-V2-15-LOGIT' ? 'Score non calibré : ' + percent(r.information?.insufficient ? null : r.score) : 'Confiance : ' + percent(r.confidence))))),
+            React.createElement("span", null, r.model_version === 'PREDICARE-V2-15-LOGIT' && !r.information?.insufficient && r.confidence == null ? 'Confiance : relancer l’analyse' : 'Confiance : ' + percent(r.information?.insufficient ? null : r.confidence))))),
         React.createElement("details", null,
             React.createElement("summary", null, "Variables de l'analyse"),
             React.createElement("div", { className: "history-variables" }, Object.entries(x.item.inputs || {}).filter(([k, v]) => features.has(k) && filled(v)).map(([k, v]) => React.createElement("span", { key: k },
@@ -44094,7 +44093,7 @@ function App() {
     } }
     async function startAnalysis() { if (!target || !record)
         return; setAnalyzing(true); setError(''); try {
-        const result = await api('/api/analysis-runs', { method: 'POST', body: JSON.stringify({ ...target, model: 'both', data: toRecord(record) }) });
+        const result = await api('/api/analysis-runs', { method: 'POST', body: JSON.stringify({ ...target, model: 'deep_learning', data: toRecord(record) }) });
         setPrediction(result.results);
         await updateRelated();
         await updateDashboard();

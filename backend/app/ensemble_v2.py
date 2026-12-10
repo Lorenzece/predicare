@@ -77,16 +77,43 @@ def explain(x,cohort,legacy_assets,n=48):
         for j,d in zip(order,delta):contrib[groups[j][0]]+=d/n
     return {'features':fs,'contributions':contrib.tolist(),'baseline':float(v[:,0].mean()),'actual':float(v[:,-1].mean()),'method':'Shapley approxime par permutations; log-odds du score corrige V2'}
 
+@lru_cache(maxsize=1)
+def confidence_model():
+    a=json.loads(PATH.with_name('confidence_v2.json').read_text(encoding='utf-8'))
+    if a['version']!='V2-DIRECT-CORRECTNESS-1' or a['features']!=['margin','coverage','extra_coverage','post_coverage','positive','tri','positive_tri'] or len(a['coefficients'])!=7:
+        raise ValueError('Calibrateur de confiance V2 incompatible')
+    if not all(np.isfinite(a['coefficients'])) or not np.isfinite(a['intercept']) or any(c<0 for c in a['coefficients'][:4]):
+        raise ValueError('Coefficients de confiance invalides')
+    return a
+
+def calibrated_confidence(x,cohort,p,t,positive,info):
+    """Experimental P(verdict correct), not P(pCR) or P(cure).
+    Coverage follows cohort-specific expected groups; unavailable by design is not penalized.
+    The original abstention gate is retained unchanged.
+    """
+    if info['insufficient']:return None
+    cal=confidence_model(); groups=cal['groups'][cohort]
+    def has(g):
+        valid=np.isfinite(x[g['idx']]);return bool(valid.all() if g['all'] else valid.any())
+    gl=groups['legacy']; ge=groups['extra']; post=[g for g in gl if g['key'] in ('post_geom','disappearance','endoscopy','recist')] if cohort=='TRIUNITE' else []
+    cov=sum(g['weight']*has(g) for g in gl)/sum(g['weight'] for g in gl)
+    ec=float(np.mean([has(g) for g in ge])) if ge else 1.
+    pc=float(np.mean([has(g) for g in post])) if post else 1.
+    q=np.clip([p,t],1e-6,1-1e-6); z=np.log(q/(1-q)); margin=min(8.,abs(float(z[0]-z[1])))
+    tri=int(cohort=='TRIUNITE'); pos=int(positive)
+    f=[margin,cov,ec,pc,pos,tri,pos*tri]
+    return float(sigmoid(cal['intercept']+np.dot(f,cal['coefficients'])))
+
 def infer(a,r,cohort,base_vector,info):
     m=model();x=np.array([*base_vector,*[number(r.get(k)) for k in EXTRA]],dtype=np.float32)
     p=float(score_batch(x,cohort)[0]);t=m['thresholds'][cohort];positive=p>=t
-    # Preserve the existing missing-data abstention gate; the old confidence
-    # calibrator is NOT applicable to this new score.
+    # Preserve the existing missing-data abstention gate; use the V2 correctness calibrator.
     info=dict(info)
     if cohort=='TRIUNITE' and not np.isfinite(x[m['features'].index('endoscopic_relief')]):
         info['caution']=True
+    confidence=calibrated_confidence(x,cohort,p,t,positive,info)
     ex=None if info['insufficient'] else explain(x,cohort,a)
     return {'model':'deep_learning','model_version':VERSION,'decision':'pCR prédite' if positive else 'Non-pCR prédite',
-            'positive':bool(positive),'confidence':None,'confidence_raw':None,'confidence_v5':None,
+            'positive':bool(positive),'confidence':confidence,'confidence_raw':confidence,'confidence_v5':None,
             'score':p,'threshold':t,'score_type':'uncalibrated','confidence_status':info['status'],'information':info,
-            'calibration_source':'V2_SCORE_NON_CALIBRE_CLINIQUEMENT','cohort':cohort,'missing':int((~np.isfinite(x)).sum()),'explanation':ex}
+            'calibration_source':'V2_DIRECT_CORRECTNESS_1','cohort':cohort,'missing':int((~np.isfinite(x)).sum()),'explanation':ex}
