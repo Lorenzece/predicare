@@ -6,7 +6,7 @@ import os, re, subprocess, sys, tempfile
 def test_initial_admin_fresh_database_and_reboot():
     backend = Path(__file__).resolve().parents[1]
     readme = (backend.parent / "README.md").read_text(encoding="utf-8")
-    secret = re.search(r"^\| Mot de passe \| `([^`]+)` \|$", readme, re.MULTILINE)[1]
+    secret = re.search(r"mot de passe `([^`]+)`", readme, re.IGNORECASE)[1]
     with tempfile.TemporaryDirectory(prefix='greccar_seed_test_') as tmp:
         script='''
 from app.auth import HASHER

@@ -7,7 +7,7 @@ GRECCAR étudie la réponse au traitement néoadjuvant du cancer du rectum. L’
 Le dépôt relie trois parties du projet.
 
 - **Analyse des cohortes.** Les notebooks préparent et explorent une table de 116 dossiers issus d’INCAGI et TRIUNITE. Elle permet de comparer les mesures disponibles avant et après traitement, notamment le RECIST.
-- **Modèles.** XGBoost et le réseau de neurones utilisent les variables tabulaires du dossier. RECTA-SEG traite les IRM pour délimiter le rectum et la tumeur. La segmentation est affichée séparément dans la version actuelle.
+- **Modèles.** XGBoost et le Deep Learning utilisent les variables tabulaires du dossier. Pour INCAGI et TRIUNITE, le Deep Learning repose sur un ensemble de 15 réseaux et une correction endoscopique apprise. RECTA-SEG traite les IRM pour délimiter le rectum et la tumeur. La segmentation est affichée séparément dans la version actuelle.
 - **Interface.** Le site permet d’ouvrir un dossier, de comparer les résultats des deux modèles tabulaires, de consulter l’imagerie et de retrouver les analyses dans l’historique. Docker démarre ensemble l’interface React et l’API Python.
 
 ## Prérequis et téléchargements
@@ -24,7 +24,7 @@ Le dépôt relie trois parties du projet.
 
 - Le clone fournit les données suivies, les poids et le frontend compilé.
 - Au premier démarrage, Docker télécharge ses images et installe les bibliothèques de l’application dans ces images. Les démarrages suivants peuvent réutiliser les fichiers déjà récupérés.
-- Les notebooks 01, 02 et 06 utilisent [les dépendances communes](requirements-notebooks.txt). Les premières cellules du 03 et du 04 installent aussi les [dépendances tabulaires](training/tabulaire/requirements_reference.txt) ou [vision](training/vision/requirements_vision.txt). Le test complet installe ses propres dépendances quand elles manquent.
+- Les notebooks 01, 02 et 06 utilisent [les dépendances communes](requirements-notebooks.txt). Le 03 et le 04 installent aussi les [dépendances tabulaires historiques](training/tabulaire/requirements_reference.txt), [tabulaires V2](training/tabulaire/requirements_v2.txt) ou [vision](training/vision/requirements_vision.txt). Le test complet installe ses propres dépendances quand elles manquent.
 
 ## Démarrer le site
 
@@ -86,15 +86,15 @@ Le [notebook 06](notebooks/06_resultats.ipynb) affiche les tableaux enregistrés
 | Modèle tabulaire | AUC | Sensibilité | Spécificité |
 |---|---:|---:|---:|
 | XGBoost | 0,858 | 58,6 % | 87,0 % |
-| Deep Learning | 0,866 | 70,5 % | 89,2 % |
+| Deep Learning | 0,8745 | 76,90 % | 89,73 % |
 
-Ces chiffres portent sur les 116 dossiers INCAGI et TRIUNITE en validation hors pli, à l’objectif de spécificité de 85 %. Le protocole utilise cinq graines, cinq plis externes et deux plis internes. Chaque seuil est calculé sur les négatifs hors pli interne de sa cohorte. [Résultats tabulaires](reports/reference/tabulaire_reference.csv)
+Ces chiffres portent sur les 116 dossiers INCAGI et TRIUNITE en validation hors pli, à l’objectif de spécificité de 85 %. XGBoost conserve le protocole historique de cinq graines, cinq plis externes et deux plis internes. Le Deep Learning utilise dix graines (cinq à cinq plis externes et cinq à quatre plis externes), avec deux plis internes. La correction endoscopique et les seuils du Deep Learning sont ajustés sur les prédictions hors pli internes. Sa Balanced Accuracy moyenne est de 83,32 %. Les mêmes 116 dossiers sont évalués à chaque graine ; il ne s’agit pas d’une validation indépendante des poids finaux. [Résultats XGBoost](reports/reference/tabulaire_reference.csv) · [Résultats Deep Learning](reports/reference/tabulaire_v2_moyenne.csv)
 
 Sur les 54 cas DTAV de test, le Dice moyen est de 0,683 pour le rectum et de 0,644 pour la tumeur. [Résultats de segmentation](reports/reference/vision_reference.json)
 
 ## Relancer un entraînement
 
-**Tabulaire.** Ouvrir le notebook 03 avec Python 3.12. Le notebook lit l’export historique livré. Si les fichiers de référence sont rangés ailleurs, renseigner leur dossier ou leur ZIP dans `ARCHIVE`. Les résultats sont écrits sous `reports/private/tabulaire/`.
+**Tabulaire.** Ouvrir le notebook 03 avec Python 3.12. Le notebook lit l’export historique livré et sa dernière cellule lance le [code d’entraînement V2](training/tabulaire/train_v2.py), qui reproduit la validation croisée et exporte les poids des 15 réseaux dans `backend/app/models/ensemble_v2.json`. Si les fichiers de référence historiques sont rangés ailleurs, renseigner leur dossier ou leur ZIP dans `ARCHIVE`. Les résultats sont écrits sous `reports/private/tabulaire/`. Les poids livrés permettent de lancer le site sans réentraînement.
 
 **Vision.** Pour installer la variante Intel à la première utilisation, choisir `"xpu"` et utiliser les pilotes compatibles. Le notebook accepte aussi CUDA avec un GPU NVIDIA compatible. Le plafond est de 60 époques, avec un arrêt après 12 époques sans amélioration. Redémarrer le noyau avant de changer de variante si PyTorch est déjà chargé. Pour déployer un nouveau modèle vision, valider le candidat puis remplacer ensemble son fichier `best_model.pt` et son `config.json`. [Prérequis Intel XPU](https://docs.pytorch.org/get-started/additional-platforms/) · [Pilotes NVIDIA](https://www.nvidia.com/fr-fr/drivers/)
 
