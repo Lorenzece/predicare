@@ -7,7 +7,7 @@ GRECCAR étudie la réponse au traitement néoadjuvant du cancer du rectum. L’
 Le dépôt relie trois parties du projet.
 
 - **Analyse des cohortes.** Les notebooks préparent et explorent une table de 116 dossiers issus d’INCAGI et TRIUNITE. Elle permet de comparer les mesures disponibles avant et après traitement, notamment le RECIST.
-- **Modèles.** XGBoost et le réseau de neurones utilisent les variables tabulaires du dossier. RECTA-SEG traite les IRM pour délimiter le rectum et la tumeur. La segmentation est affichée séparément dans la version actuelle.
+- **Modèles.** XGBoost et le Deep Learning utilisent les variables tabulaires du dossier. Pour INCAGI et TRIUNITE, le Deep Learning repose sur un ensemble de 15 réseaux et une correction endoscopique apprise. RECTA-SEG traite les IRM pour délimiter le rectum et la tumeur. La segmentation est affichée séparément dans la version actuelle.
 - **Interface.** Le site permet d’ouvrir un dossier, de comparer les résultats des deux modèles tabulaires, de consulter l’imagerie et de retrouver les analyses dans l’historique. Docker démarre ensemble l’interface React et l’API Python.
 
 ## Prérequis et téléchargements
@@ -24,7 +24,7 @@ Le dépôt relie trois parties du projet.
 
 - Le clone fournit les données suivies, les poids et le frontend compilé.
 - Au premier démarrage, Docker télécharge ses images et installe les bibliothèques de l’application dans ces images. Les démarrages suivants peuvent réutiliser les fichiers déjà récupérés.
-- Les notebooks 01, 02 et 06 utilisent [les dépendances communes](requirements-notebooks.txt). Les premières cellules du 03 et du 04 installent aussi les [dépendances tabulaires](training/tabulaire/requirements_reference.txt) ou [vision](training/vision/requirements_vision.txt). Le test complet installe ses propres dépendances quand elles manquent.
+- Les notebooks 01, 02 et 06 utilisent [les dépendances communes](requirements-notebooks.txt). Le 03 et le 04 installent aussi les [dépendances tabulaires historiques](training/tabulaire/requirements_reference.txt), [tabulaires V2](training/tabulaire/requirements_v2.txt) ou [vision](training/vision/requirements_vision.txt). Le test complet installe ses propres dépendances quand elles manquent.
 
 ## Démarrer le site
 
@@ -86,15 +86,15 @@ Le [notebook 06](notebooks/06_resultats.ipynb) affiche les tableaux enregistrés
 | Modèle tabulaire | AUC | Sensibilité | Spécificité |
 |---|---:|---:|---:|
 | XGBoost | 0,858 | 58,6 % | 87,0 % |
-| Deep Learning | 0,866 | 70,5 % | 89,2 % |
+| Deep Learning | 0,8745 | 76,90 % | 89,73 % |
 
-Ces chiffres portent sur les 116 dossiers INCAGI et TRIUNITE en validation hors pli, à l’objectif de spécificité de 85 %. Le protocole utilise cinq graines, cinq plis externes et deux plis internes. Chaque seuil est calculé sur les négatifs hors pli interne de sa cohorte. [Résultats tabulaires](reports/reference/tabulaire_reference.csv)
+Ces chiffres portent sur les 116 dossiers INCAGI et TRIUNITE en validation hors pli, à l’objectif de spécificité de 85 %. XGBoost conserve le protocole historique de cinq graines, cinq plis externes et deux plis internes. Le Deep Learning utilise dix graines (cinq à cinq plis externes et cinq à quatre plis externes), avec deux plis internes. La correction endoscopique et les seuils du Deep Learning sont ajustés sur les prédictions hors pli internes. Sa Balanced Accuracy moyenne est de 83,32 %. Les mêmes 116 dossiers sont évalués à chaque graine ; il ne s’agit pas d’une validation indépendante des poids finaux. [Résultats XGBoost](reports/reference/tabulaire_reference.csv) · [Résultats Deep Learning](reports/reference/tabulaire_v2_moyenne.csv)
 
 Sur les 54 cas DTAV de test, le Dice moyen est de 0,683 pour le rectum et de 0,644 pour la tumeur. [Résultats de segmentation](reports/reference/vision_reference.json)
 
 ## Relancer un entraînement
 
-**Tabulaire.** Ouvrir le notebook 03 avec Python 3.12. Le notebook lit l’export historique livré. Si les fichiers de référence sont rangés ailleurs, renseigner leur dossier ou leur ZIP dans `ARCHIVE`. Les résultats sont écrits sous `reports/private/tabulaire/`.
+**Tabulaire.** Ouvrir le notebook 03 avec Python 3.12. Le notebook lit l’export historique livré et sa dernière cellule lance le [code d’entraînement V2](training/tabulaire/train_v2.py), qui reproduit la validation croisée et exporte les poids des 15 réseaux dans `backend/app/models/ensemble_v2.json`. Si les fichiers de référence historiques sont rangés ailleurs, renseigner leur dossier ou leur ZIP dans `ARCHIVE`. Les résultats sont écrits sous `reports/private/tabulaire/`. Les poids livrés permettent de lancer le site sans réentraînement.
 
 **Vision.** Pour installer la variante Intel à la première utilisation, choisir `"xpu"` et utiliser les pilotes compatibles. Le notebook accepte aussi CUDA avec un GPU NVIDIA compatible. Le plafond est de 60 époques, avec un arrêt après 12 époques sans amélioration. Redémarrer le noyau avant de changer de variante si PyTorch est déjà chargé. Pour déployer un nouveau modèle vision, valider le candidat puis remplacer ensemble son fichier `best_model.pt` et son `config.json`. [Prérequis Intel XPU](https://docs.pytorch.org/get-started/additional-platforms/) · [Pilotes NVIDIA](https://www.nvidia.com/fr-fr/drivers/)
 
@@ -117,29 +117,4 @@ python -m pip install -r requirements-notebooks.txt
 python -m unittest discover -s tests -v
 ```
 
-On peut vérifier la démo en ouvrant `INCAGI_036` ou `INCAGI_043` dans le site, en lançant l’analyse puis en retrouvant son entrée dans Parcours de soins.
-
-
-<!-- PREDICARE-V2 -->
-## Candidat tabulaire V2 — ensemble 15 + correction endoscopique apprise
-
-Pour INCAGI et TRIUNITE, la clé API `deep_learning` utilise cinq réseaux historiques, cinq réseaux pondérés ×3 sur les cohortes cibles et cinq réseaux enrichis (32 variables). La correction logit régularisée est apprise sur les scores internes hors pli de TRIUNITE. Objectif interne de spécificité : 85 %. XGBoost, vision et les autres cohortes conservent le moteur historique. SILAR n’est pas intégré.
-
-Le notebook 03 (dernière cellule) appelle `training/tabulaire/train_v2.py` : validation sur 10 graines/45 plis, puis entraînement final et export `backend/app/models/ensemble_v2.json`. Le notebook 06 affiche les nouveaux CSV agrégés `reports/reference/tabulaire_v2_*`. Les prédictions individuelles restent dans `reports/private/` (non versionnées). Les scores de validation ne mesurent pas les poids finaux sur une cohorte indépendante.
-
-Le backend calcule les explications approximatives par permutations sur le score V2 corrigé. L’ancienne calibration de confiance n’est pas réutilisée : l’interface distingue le score non calibré d’une probabilité clinique. Réexécuter les analyses après changement de modèle ; les anciennes analyses ne sont pas modifiées. Le périmètre clinique reste expérimental. Pour appliquer les modifications au site, reconstruire le frontend (`npm ci`, `npm run build` dans `frontend`) puis `docker compose up --build --wait`.
-
-### Résultats V2 recalculés (validation croisée)
-
-Résultats de la validation croisée déjà exécutée, importés depuis les CSV de l’expérience `logit appris` ; aucun réentraînement lors de cette installation.
-
-| Cohorte | Balanced Accuracy | Sensibilité | Spécificité | AUC |
-|---|---:|---:|---:|---:|
-| Tous | 83.32% | 76.90% | 89.73% | 0.8745 |
-| INCAGI | 77.00% | 60.00% | 94.00% | 0.8078 |
-| TRIUNITE | 81.51% | 82.19% | 80.83% | 0.8664 |
-
-Moyenne descriptive de dix graines sur deux protocoles (5 × 5 et 5 × 4 plis, 2 plis internes). Les mêmes 116 dossiers sont évalués à chaque graine. Les poids finaux préexportés sont ajustés sur 632 dossiers ; les scores de CV ne constituent pas une évaluation indépendante de ces poids.
-
-Le CMD de déploiement réutilise les poids exportés, installe le frontend précompilé et exécute le smoke test existant. Le notebook 03 reste disponible pour une reproduction volontaire de l’entraînement.
-
+On peut vérifier la démo en ouvrant la catégorie spéciale **DEMO** dans le site. Elle contient quatre dossiers de démonstration avec IRM associées, permettant de présenter les différents résultats des modèles : vert/vert, rouge/rouge, résultats discordants et données insuffisantes. Les associations IRM-patient sont fictives. Lancer l’analyse puis retrouver son entrée dans Parcours de soins.
