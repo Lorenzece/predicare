@@ -117,4 +117,3 @@ python -m pip install -r requirements-notebooks.txt
 python -m unittest discover -s tests -v
 ```
 
-On peut vérifier la démo en ouvrant la catégorie spéciale **DEMO** dans le site. Elle contient quatre dossiers de démonstration avec IRM associées, permettant de présenter les différents résultats des modèles : vert/vert, rouge/rouge, résultats discordants et données insuffisantes. Les associations IRM-patient sont fictives. Lancer l’analyse puis retrouver son entrée dans Parcours de soins.
