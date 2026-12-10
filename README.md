@@ -118,3 +118,28 @@ python -m unittest discover -s tests -v
 ```
 
 On peut vérifier la démo en ouvrant `INCAGI_036` ou `INCAGI_043` dans le site, en lançant l’analyse puis en retrouvant son entrée dans Parcours de soins.
+
+
+<!-- PREDICARE-V2 -->
+## Candidat tabulaire V2 — ensemble 15 + correction endoscopique apprise
+
+Pour INCAGI et TRIUNITE, la clé API `deep_learning` utilise cinq réseaux historiques, cinq réseaux pondérés ×3 sur les cohortes cibles et cinq réseaux enrichis (32 variables). La correction logit régularisée est apprise sur les scores internes hors pli de TRIUNITE. Objectif interne de spécificité : 85 %. XGBoost, vision et les autres cohortes conservent le moteur historique. SILAR n’est pas intégré.
+
+Le notebook 03 (dernière cellule) appelle `training/tabulaire/train_v2.py` : validation sur 10 graines/45 plis, puis entraînement final et export `backend/app/models/ensemble_v2.json`. Le notebook 06 affiche les nouveaux CSV agrégés `reports/reference/tabulaire_v2_*`. Les prédictions individuelles restent dans `reports/private/` (non versionnées). Les scores de validation ne mesurent pas les poids finaux sur une cohorte indépendante.
+
+Le backend calcule les explications approximatives par permutations sur le score V2 corrigé. L’ancienne calibration de confiance n’est pas réutilisée : l’interface distingue le score non calibré d’une probabilité clinique. Réexécuter les analyses après changement de modèle ; les anciennes analyses ne sont pas modifiées. Le périmètre clinique reste expérimental. Pour appliquer les modifications au site, reconstruire le frontend (`npm ci`, `npm run build` dans `frontend`) puis `docker compose up --build --wait`.
+
+### Résultats V2 recalculés (validation croisée)
+
+Résultats de la validation croisée déjà exécutée, importés depuis les CSV de l’expérience `logit appris` ; aucun réentraînement lors de cette installation.
+
+| Cohorte | Balanced Accuracy | Sensibilité | Spécificité | AUC |
+|---|---:|---:|---:|---:|
+| Tous | 83.32% | 76.90% | 89.73% | 0.8745 |
+| INCAGI | 77.00% | 60.00% | 94.00% | 0.8078 |
+| TRIUNITE | 81.51% | 82.19% | 80.83% | 0.8664 |
+
+Moyenne descriptive de dix graines sur deux protocoles (5 × 5 et 5 × 4 plis, 2 plis internes). Les mêmes 116 dossiers sont évalués à chaque graine. Les poids finaux préexportés sont ajustés sur 632 dossiers ; les scores de CV ne constituent pas une évaluation indépendante de ces poids.
+
+Le CMD de déploiement réutilise les poids exportés, installe le frontend précompilé et exécute le smoke test existant. Le notebook 03 reste disponible pour une reproduction volontaire de l’entraînement.
+

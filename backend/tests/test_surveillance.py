@@ -1,6 +1,6 @@
 """Run watchlist API in a new SQLite database, without touching patient data."""
 from pathlib import Path
-import os, subprocess, sys, tempfile
+import re, os, subprocess, sys, tempfile
 
 def test_manual_surveillance_even_if_model_disagrees():
     backend = Path(__file__).resolve().parents[1]
@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 with TestClient(app) as cli:
   assert cli.get('/api/surveillance').status_code==401
-  login=cli.post('/api/auth/login',json={'username':'admin','password':'shskf12!'})
+  login=cli.post('/api/auth/login',json={'username':'admin','password':DEMO_SECRET})
   assert login.status_code==200,login.text
   hdr={'X-CSRF-Token':login.json()['csrf']}
   patient=cli.get('/api/reference?cohort=INCAGI&limit=1').json()['items'][0]['patient_id']
@@ -29,5 +29,5 @@ with TestClient(app) as cli:
   assert cli.get('/api/surveillance').json()['total']==0
 '''
         env={**os.environ,'GRECCAR_DATA_DIR':tmp,'PYTHONPATH':str(backend)}
-        result=subprocess.run([sys.executable,'-c',script],cwd=str(backend),env=env,capture_output=True,text=True,timeout=30)
+        result=subprocess.run([sys.executable,'-c',script.replace('DEMO_SECRET', repr(re.search(r'mot de passe `([^`]+)`', (backend.parent / 'README.md').read_text(encoding='utf-8'), re.IGNORECASE)[1]))],cwd=str(backend),env=env,capture_output=True,text=True,timeout=30)
         assert result.returncode==0,result.stdout+result.stderr

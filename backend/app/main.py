@@ -15,12 +15,14 @@ from .db import init_db, SessionLocal, User, BootstrapState, Session, Patient, P
 from .engine import infer,assets,COHORTS
 from .bootstrap_admin import INITIAL_ADMIN_USERNAME, INITIAL_ADMIN_PASSWORD_HASH, PREVIOUS_DEMO_PASSWORD_HASH
 from .care_scenarios import ensure_care_scenarios
+from .demo_cases import seed_demo_cases, demo_inputs
 
 app=FastAPI(title='GRECCAR',version='1.0',docs_url=None,redoc_url=None)
 ROOT=Path(__file__).parent
 REFERENCE=json.loads((ROOT/'reference_patients.json').read_text())
 FORMS=json.loads((ROOT/'form-spec.json').read_text())
-FEATURES=set(assets()['features'])
+from .ensemble_v2 import EXTRA
+FEATURES=set(assets()['features'])|set(EXTRA)
 VALID_FIELDS={f['key'] for f in FORMS}|FEATURES|{'treatment','rectal_location','source_dataset','patient_id','uid','target'}
 ALLOWED_ORIGINS={x.strip() for x in os.getenv('GRECCAR_ALLOWED_ORIGINS','').split(',') if x.strip()}
 
@@ -32,8 +34,9 @@ BOOTSTRAP_KEY='additional_png_212_one_case_per_image_v8'
 BUNDLED_IMAGE_PREFIX='bundled__'
 
 def bundled_image_path(stored_name:str)->Path|None:
-    if stored_name.startswith(BUNDLED_IMAGE_PREFIX):
-        filename=stored_name[len(BUNDLED_IMAGE_PREFIX):]
+    prefix = next((p for p in (BUNDLED_IMAGE_PREFIX, 'demo__') if stored_name.startswith(p)), None)
+    if prefix:
+        filename=stored_name[len(prefix):]
         if filename not in LIBRARY_FILES:
             raise HTTPException(404,'IRM intégrée inconnue')
         return LIBRARY_ROOT/filename
@@ -118,6 +121,8 @@ def startup():
                 if result.rowcount:
                     db.execute(delete(Session).where(Session.user_id == demo))
     bootstrap_image_patients()
+    if os.getenv('GRECCAR_DEMO_CASES', '0') == '1':
+        seed_demo_cases(REFERENCE, LIBRARY_ROOT, LIBRARY_FILES)
     if os.getenv('GRECCAR_CARE_SCENARIOS', '1') == '1':
         ensure_care_scenarios(REFERENCE)
 
@@ -533,9 +538,11 @@ def analysis_run(body:AnalysisInput,u=Depends(admin_write)):
     row=clean_row(body.data)
     with SessionLocal.begin() as db:
         patient_label,cohort=resolve_source(db,body.source_type,body.source_key)
-        out={kind:infer(kind,row) for kind in model_names(body.model)}
+        row['source_dataset']=cohort
+        model_row=demo_inputs(row, patient_label, cohort) if body.source_type=='saved' else row
+        out={kind:infer(kind,model_row) for kind in model_names(body.model)}
         rec=PredictionRun(source_type=body.source_type,source_key=body.source_key,patient_id=patient_label,
-            cohort=cohort,inputs=row,results=out,created_by=u['username'])
+            cohort=cohort,inputs=row,results=out,model_version=out.get('deep_learning',{}).get('model_version','GRECCAR-V7-632'),created_by=u['username'])
         db.add(rec);db.flush();result={'id':rec.id,'created_at':rec.created_at,'results':out,'warnings':check_data(row)}
     add_audit(u['username'],'analysis_run',patient_label)
     return result
@@ -835,7 +842,7 @@ def predict_saved(id:int,model:str='both',u=Depends(admin_write)):
     with SessionLocal.begin() as db:
         p=db.get(Patient,id)
         if not p:raise HTTPException(404,'Patient introuvable')
-        out={kind:infer(kind,p.data) for kind in model_names(model)}
+        out={kind:infer(kind,demo_inputs(p.data,p.patient_id,p.cohort)) for kind in model_names(model)}
         for kind,res in out.items():db.add(Prediction(patient_id=p.id,model=kind,output=res))
         name=p.patient_id
     add_audit(u['username'],'predict',name)

@@ -119,7 +119,7 @@ def _sufficiency(a,kind,r):
             'status':status,'post':{'expected':len(expected_post),'present':post_present,'blockAbsent':post_absent,
             'severelyPartial':severely_partial},'absent':[d['key'] for d in sorted(details,key=lambda d:-d['weight']) if not d['present']]}
 
-def infer(kind,r):
+def infer_legacy(kind,r):
     a=assets()
     if kind not in ('xgboost','deep_learning'):raise ValueError('Modèle inconnu')
     coh=str(r.get('source_dataset') or 'OTHER').strip().upper();x=vector(a,r)
@@ -141,3 +141,16 @@ def infer(kind,r):
             'confidence_status':info['status'],'information':info,
             'calibration_source':'DIRECT_CORRECTNESS_INCAGI' if applicable else 'V5_PCR_CALIBREE',
             'cohort':coh,'missing':sum(not finite(v) for v in x)}
+
+
+def infer(kind,r):
+    # V2 only for the two evaluated cohorts. Outside this scope retain the
+    # historical implementation, with its original limitations.
+    coh=str(r.get('source_dataset') or 'OTHER').strip().upper()
+    if kind=='deep_learning' and coh in ('INCAGI','TRIUNITE'):
+        from .ensemble_v2 import infer as infer_v2
+        a=assets()
+        return infer_v2(a,r,coh,vector(a,r),_sufficiency(a,kind,r))
+    result=infer_legacy(kind,r)
+    result['model_version']='GRECCAR-V7-632'
+    return result

@@ -43641,7 +43641,7 @@ function editableOptions(field){
   return (field.values||[]).map(v=>({value:v,label:displayValue(field.key,v,field)}));
 }
 
-const COHORTS = ['MSK', 'CUI', 'INCAGI', 'TRIUNITE', 'WU', 'IRM'];
+const COHORTS = ['MSK', 'CUI', 'INCAGI', 'TRIUNITE', 'WU', 'IRM', 'DEMO'];
 const LEGACY_COHORT = { EXTERNE: 'IRM' };
 const displayCohort = c => LEGACY_COHORT[c] || c || '—';
 const names = { ...Object.fromEntries(FORM.map(f => [f.key, f.label])), tx_crt_only: 'Type de traitement', tx_consolidation: 'Consolidation', tx_induction: 'Induction', tx_other: 'Autre traitement' };
@@ -43649,7 +43649,7 @@ const analysisLabel = r => r.information?.insufficient
     ? 'Résultat non interprétable'
     : r.positive ? 'Signal favorable' : 'Signal défavorable';
 const analysisSymbol = r => r.information?.insufficient ? '?' : r.positive ? '✓' : '×';
-const features = new Set(ASSETS.features);
+const features = new Set([...ASSETS.features, 'bmi', 'cea_value', 'cea_high', 'ca199_high', 'obstruction', 'emvi_any', 'crm_pre_pos', 'chemo_cycles']);
 const fieldParts = { treatment: ['tx_crt_only', 'tx_consolidation', 'tx_induction', 'tx_other'], rectal_location: ['rectal_lower', 'rectal_middle', 'rectal_upper'] };
 const collected = {
     INCAGI: ['age', 'sex_male', 'ct_pre', 'cn_pre', 'distance_anal_verge_cm', 'tx_crt_only', 'tx_consolidation', 'tx_induction', 'tx_other', 'crt_capecitabine', 'crt_5fu', 'rt_dose_gy', 'post_tumor_disappearance'],
@@ -43745,14 +43745,17 @@ function PatientData({ record, editable, onField }) { const [search, setSearch] 
             editable ? React.createElement("input", { value: v ?? '', onChange: e => onField(k, e.target.value) }) : React.createElement("strong", { className: "field-value" }, displayValue(k, v)))))),
     !editable && !extras.length && !FORM.some(f => filled(record[f.key])) && React.createElement("p", { className: "muted" }, "Aucune donn\u00E9e clinique renseign\u00E9e dans ce dossier."),
     editable && React.createElement("p", { className: "footnote" }, "Les champs propos\u00E9s suivent le type de dossier. Les autres colonnes import\u00E9es sont conserv\u00E9es. Les unit\u00E9s inconnues ne sont pas suppos\u00E9es.")); }
-function ShapFactors({ row, model }) { const computed = useMemo(() => { try {
-    const result = GreccarEngine.shap(ASSETS, model, toRecord(row), 48);
-    let values = result.contributions.map((n, i) => ({ key: ASSETS.features[i], value: n })).filter(x => Number.isFinite(x.value)).sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).slice(0, 6);
+function ShapFactors({ row, model, result }) { const computed = useMemo(() => { try {
+    const isV2 = result?.model_version === 'PREDICARE-V2-15-LOGIT';
+    const exp = isV2 ? result.explanation : GreccarEngine.shap(ASSETS, model, toRecord(row.source_dataset === "DEMO" ? { ...row, source_dataset: result.cohort } : row), 48);
+    if (!exp)
+        throw Error('Explication V2 indisponible');
+    let values = exp.contributions.map((n, i) => ({ key: (exp.features || ASSETS.features)[i], value: n })).filter(x => Number.isFinite(x.value)).sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).slice(0, 6);
     return { values, max: Math.max(.001, ...values.map(v => Math.abs(v.value))) };
 }
 catch (e) {
     return { error: e.message };
-} }, [row, model]); if (computed.error)
+} }, [row, model, result]); if (computed.error)
     return React.createElement("p", { className: "muted" },
         "Contributions indisponibles : ",
         computed.error); return React.createElement("div", { className: "shap-box" },
@@ -43767,20 +43770,26 @@ catch (e) {
     React.createElement("p", { className: "footnote" }, "Contribution au score du mod\u00E8le, et non pourcentage de confiance.")); }
 function Results({ results, row }) {
     const models = [['xgboost', 'XGBoost'], ['deep_learning', 'Deep Learning']];
-    return React.createElement("div", { className: "results-grid" },
-        models.filter(([key]) => results[key]).map(([key, name]) => {
-            const result = results[key];
-            const insufficient = result.information?.insufficient;
-            const state = insufficient ? 'uncertain' : result.positive ? 'positive' : 'negative';
-            return React.createElement("article", { className: `result-card result-${state}`, key },
-                React.createElement("span", { className: "eyebrow" }, name),
-                React.createElement("h3", { className: "result-verdict" },
-                    React.createElement("span", { className: "result-symbol", "aria-hidden": "true" }, analysisSymbol(result)),
-                    analysisLabel(result)),
-                React.createElement("span", { className: "result-label" }, "Confiance du modèle"),
-                React.createElement("strong", { className: "confidence" }, percent(result.confidence)),
-                !insufficient && React.createElement(ShapFactors, { row, model: key }));
-        }));
+    return (React.createElement("div", { className: "results-grid" }, models.filter(([key]) => results[key]).map(([key, name]) => {
+        const result = results[key];
+        const insufficient = result.information?.insufficient;
+        const isV2 = result.model_version === 'PREDICARE-V2-15-LOGIT';
+        const state = insufficient ? 'uncertain' : result.positive ? 'positive' : 'negative';
+        return (React.createElement("article", { className: `result-card result-${state}`, key: key },
+            React.createElement("span", { className: "eyebrow" },
+                name,
+                isV2 ? ' · Ensemble 15 V2' : ''),
+            React.createElement("h3", { className: "result-verdict" },
+                React.createElement("span", { className: "result-symbol", "aria-hidden": "true" }, analysisSymbol(result)),
+                analysisLabel(result)),
+            React.createElement("span", { className: "result-label" }, isV2 ? 'Score pCR (non calibré)' : 'Confiance du modèle'),
+            React.createElement("strong", { className: "confidence" }, percent(isV2 ? (insufficient ? null : result.score) : result.confidence)),
+            isV2 && React.createElement("p", { className: "footnote" },
+                "Score exp\u00E9rimental, pas une probabilit\u00E9 clinique valid\u00E9e. Seuil : ",
+                percent(result.threshold),
+                "."),
+            !insufficient && React.createElement(ShapFactors, { row: row, model: key, result: result })));
+    })));
 }
 function Imaging({ images, api, onRefresh, onError, notify, onUpload, phase, setPhase }) { const [validated, setValidated] = useState({}); const [segments, setSegments] = useState({}); const [working, setWorking] = useState(''); useEffect(() => { let live = true; setSegments({}); Promise.all(images.map(im => api(`/api/images/${im.id}/segmentation`).then(r => [im.id, r.result]).catch(() => [im.id, null]))).then(entries => { if (live)
     setSegments(Object.fromEntries(entries)); }); return () => { live = false; }; }, [images, api]); async function segment(im) { setWorking(String(im.id)); try {
@@ -43818,6 +43827,7 @@ catch (e) {
             segments[im.id] && React.createElement("img", { className: "image-overlay", src: `/api/images/${im.id}/overlay?result=${segments[im.id].id}`, alt: "Superposition du masque" })),
         React.createElement("div", { className: "image-caption" },
             React.createElement("b", null, im.original_name),
+            im.metadata_json?.association_note && React.createElement("span", { className: "muted small" }, im.metadata_json.association_note),
             React.createElement("span", { className: "muted small" }, im.metadata_json?.phase || 'INCONNU'),
             segments[im.id] && React.createElement(React.Fragment, null,
                 React.createElement("span", { className: "small" },
@@ -43870,16 +43880,13 @@ function DecisionForm({ onSave, busy }) { const [decision, setDecision] = useSta
 function Timeline({ runs, decisions, tasks, onTask }) { const entries = [...runs.map(r => ({ id: 'r' + r.id, time: r.created_at, kind: 'analyse', item: r })), ...decisions.map(d => ({ id: 'd' + d.id, time: d.created_at || d.decision_date, kind: 'decision', item: d })), ...tasks.map(t => ({ id: 't' + t.id, time: t.created_at || t.due_date, kind: 'task', item: t }))].sort((a, b) => String(b.time).localeCompare(String(a.time))); return React.createElement("div", { className: "timeline" }, entries.length ? entries.map(x => React.createElement("article", { className: "history-entry", key: x.id },
     React.createElement("span", { className: "timeline-dot" }),
     React.createElement("div", { className: "history-top" },
-        React.createElement("strong", null,
-            x.kind === 'analyse' ? 'Analyse IA' : x.kind === 'decision' ? 'Décision médicale' : 'Étape du parcours'),
+        React.createElement("strong", null, x.kind === 'analyse' ? 'Analyse IA' : x.kind === 'decision' ? 'Décision médicale' : 'Étape du parcours'),
         React.createElement("time", null, dateText(x.time))),
     x.kind === 'analyse' ? React.createElement(React.Fragment, null,
         React.createElement("div", { className: "timeline-models" }, Object.entries(x.item.results).map(([k, r]) => React.createElement("div", { className: 'timeline-model ' + (r.information?.insufficient ? 'result-uncertain' : r.positive ? 'result-positive' : 'result-negative'), key: k },
             React.createElement("b", null, k === 'xgboost' ? 'XGBoost' : 'Deep Learning'),
             React.createElement("span", null, analysisLabel(r)),
-            React.createElement("span", null,
-                "Confiance : ",
-                percent(r.confidence))))),
+            React.createElement("span", null, r.model_version === 'PREDICARE-V2-15-LOGIT' ? 'Score non calibré : ' + percent(r.information?.insufficient ? null : r.score) : 'Confiance : ' + percent(r.confidence))))),
         React.createElement("details", null,
             React.createElement("summary", null, "Variables de l'analyse"),
             React.createElement("div", { className: "history-variables" }, Object.entries(x.item.inputs || {}).filter(([k, v]) => features.has(k) && filled(v)).map(([k, v]) => React.createElement("span", { key: k },
@@ -44037,7 +44044,8 @@ function App() {
         e.target.value = '';
     } }
     async function exportPatient() {
-        if (!target || !selected || exporting) return;
+        if (!target || !selected || exporting)
+            return;
         setExporting(true);
         setError('');
         try {
@@ -44045,7 +44053,10 @@ function App() {
             const response = await fetch(`/api/patient-export?${query}`, { credentials: 'same-origin' });
             if (!response.ok) {
                 let detail = 'Export impossible';
-                try { detail = (await response.json()).detail || detail; } catch {}
+                try {
+                    detail = (await response.json()).detail || detail;
+                }
+                catch { }
                 throw Error(detail);
             }
             const blob = await response.blob();
@@ -44057,8 +44068,13 @@ function App() {
             link.remove();
             setTimeout(() => URL.revokeObjectURL(url), 60000);
             showNotice('Dossier complet téléchargé. Conservez ce fichier de manière sécurisée.');
-        } catch (e) { setError(e.message); }
-        finally { setExporting(false); }
+        }
+        catch (e) {
+            setError(e.message);
+        }
+        finally {
+            setExporting(false);
+        }
     }
     async function uploadImage(e) { const file = e.target.files?.[0]; if (!file || !target)
         return; try {
@@ -44217,8 +44233,7 @@ function App() {
                             React.createElement("div", { className: "actions" },
                                 React.createElement("button", { className: "primary", onClick: createPatient },
                                     React.createElement(Plus, { size: 16 }),
-                                    " Nouveau"),
-                                ),
+                                    " Nouveau")),
                             React.createElement("div", { className: "csv-import" },
                                 React.createElement("label", null,
                                     "Type de dossier du CSV (si absent du fichier)",
@@ -44276,10 +44291,11 @@ function App() {
                     React.createElement("p", null, "Ouvre d'abord un dossier patient."),
                     React.createElement("button", { className: "primary", onClick: () => setPage('patients') }, "Choisir un patient")) : React.createElement(React.Fragment, null,
                     React.createElement(HeaderPanel, { title: `Patient · ${selected.patient_id}`, action: React.createElement("button", { className: "subtle", onClick: () => setPage('patients') }, "Voir le dossier") },
+                        selected.cohort === 'DEMO' && React.createElement("p", { className: "muted small" }, "Association IRM-patient fictive"),
                         React.createElement(PatientData, { record: record || {}, editable: false, onField: () => { } })),
-                    React.createElement(HeaderPanel, { title: "Évaluation pour le Watch & Wait" },
+                    React.createElement(HeaderPanel, { title: "\u00C9valuation pour le Watch & Wait" },
                         React.createElement("div", { className: "analysis-launch" },
-                            React.createElement("p", { className: "muted" }, "Le résultat aide à discuter du Watch & Wait. L’éligibilité est évaluée lors du bilan clinique."),
+                            React.createElement("p", { className: "muted" }, "Le r\u00E9sultat aide \u00E0 discuter du Watch & Wait. L\u2019\u00E9ligibilit\u00E9 est \u00E9valu\u00E9e lors du bilan clinique."),
                             React.createElement("button", { className: "primary", disabled: analyzing, onClick: startAnalysis },
                                 React.createElement(Activity, { size: 17 }),
                                 analyzing ? 'Analyse en cours…' : "Démarrer l'analyse")),
@@ -44293,7 +44309,9 @@ function App() {
                     React.createElement("h2", null, "Aucun dossier s\u00E9lectionn\u00E9"),
                     React.createElement("p", null, "S\u00E9lectionne un patient pour consulter son parcours."),
                     React.createElement("button", { className: "primary", onClick: () => setPage('patients') }, "Choisir un patient")) : React.createElement("div", { className: "journey-layout" },
-                    React.createElement(HeaderPanel, { title: `Historique du parcours · ${selected.patient_id}`, action: React.createElement("button", { className: "subtle", disabled: exporting, onClick: exportPatient }, React.createElement(Download, { size: 16 }), exporting ? 'Préparation…' : 'Exporter le dossier complet') },
+                    React.createElement(HeaderPanel, { title: `Historique du parcours · ${selected.patient_id}`, action: React.createElement("button", { className: "subtle", disabled: exporting, onClick: exportPatient },
+                            React.createElement(Download, { size: 16 }),
+                            exporting ? 'Préparation…' : 'Exporter le dossier complet') },
                         React.createElement(Timeline, { runs: runs, decisions: decisions, tasks: tasks, onTask: changeTask })),
                     React.createElement("div", null,
                         React.createElement(HeaderPanel, { title: "Avis du m\u00E9decin" },

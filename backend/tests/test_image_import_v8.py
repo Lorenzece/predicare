@@ -1,5 +1,5 @@
 """The extra 212 PNGs are separate persistent image-only patient folders."""
-import os, subprocess, sys, tempfile
+import re, os, subprocess, sys, tempfile
 from pathlib import Path
 
 
@@ -13,7 +13,7 @@ from sqlalchemy import select,func
 assert len(LIBRARY_FILES)==212
 with TestClient(app) as cli:
     assert cli.get('/api/images/1/file').status_code==401
-    login=cli.post('/api/auth/login',json={'username':'admin','password':'shskf12!'})
+    login=cli.post('/api/auth/login',json={'username':'admin','password':DEMO_SECRET})
     assert login.status_code==200
     h={'X-CSRF-Token':login.json()['csrf']}
     stats=cli.get('/api/dashboard').json()
@@ -45,5 +45,5 @@ with SessionLocal() as db:
 '''
     with tempfile.TemporaryDirectory(prefix='greccar_v8_img_') as tmp:
         env={**os.environ,'GRECCAR_DATA_DIR':tmp,'PYTHONPATH':str(backend)}
-        r=subprocess.run([sys.executable,'-c',script],cwd=backend,env=env,capture_output=True,text=True,timeout=45)
+        r=subprocess.run([sys.executable,'-c',script.replace('DEMO_SECRET', repr(re.search(r'mot de passe `([^`]+)`', (backend.parent / 'README.md').read_text(encoding='utf-8'), re.IGNORECASE)[1]))],cwd=backend,env=env,capture_output=True,text=True,timeout=45)
         assert r.returncode==0,r.stdout+r.stderr

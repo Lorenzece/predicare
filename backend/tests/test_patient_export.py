@@ -1,5 +1,6 @@
 """Patient-scoped archive includes available files and never mixes two dossiers."""
 from __future__ import annotations
+import re
 import io, json, os, subprocess, sys, tempfile, zipfile
 from pathlib import Path
 
@@ -16,7 +17,7 @@ with TestClient(app) as c:
     q={'source_type':'reference','source_key':'INCAGI_001'}
     assert c.get('/api/patient-export',params=q).status_code==401
     assert c.get('/api/export-csv').status_code==404
-    login=c.post('/api/auth/login',json={'username':'admin','password':'shskf12!'})
+    login=c.post('/api/auth/login',json={'username':'admin','password':DEMO_SECRET})
     assert login.status_code==200,login.text
     csrf={'X-CSRF-Token':login.json()['csrf']}
     p=c.get('/api/reference?cohort=INCAGI&limit=1').json()['items'][0]['patient_id']
@@ -87,6 +88,6 @@ with TestClient(app) as c:
     with tempfile.TemporaryDirectory(prefix='greccar_export_test_') as tmp:
         env={**os.environ,'GRECCAR_DATA_DIR':tmp,'PYTHONPATH':str(backend),
              'GRECCAR_CARE_SCENARIOS':'0'}
-        p=subprocess.run([sys.executable,'-c',script],cwd=backend,env=env,
+        p=subprocess.run([sys.executable,'-c',script.replace('DEMO_SECRET', repr(re.search(r'mot de passe `([^`]+)`', (backend.parent / 'README.md').read_text(encoding='utf-8'), re.IGNORECASE)[1]))],cwd=backend,env=env,
                           text=True,capture_output=True,timeout=75)
         assert p.returncode==0,p.stdout+p.stderr
