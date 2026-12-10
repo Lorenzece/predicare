@@ -23,7 +23,7 @@ import argparse, hashlib, platform, sys, os
 parser=argparse.ArgumentParser(description="Reproduire la revalidation tabulaire de GRECCAR sur 5 folds x 5 seeds")
 parser.add_argument('--archive',required=True,help="ZIP GRECCAR V9.4 ou dossier GRECCAR extrait")
 parser.add_argument('--output',required=True,help="Dossier ou enregistrer les résultats")
-parser.add_argument('--mode', choices=['all','fit','validate'], default='all')
+parser.add_argument('--mode', choices=['all','fit','validate','prepare'], default='all')
 parser.add_argument('--export', type=Path, required=True, help='JSON du candidat deployable')
 parser.add_argument('--reports', type=Path, required=True, help='Dossier des seuls resultats agreges')
 parser.add_argument('--no-check-hash', action='store_true',help="Autorise des données différentes de la référence")

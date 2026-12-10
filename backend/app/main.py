@@ -154,7 +154,7 @@ class Record(BaseModel):
     data:dict
 class PredictInput(BaseModel):
     data:dict
-    model:str='both'
+    model:str='deep_learning'
 
 class SurveillanceCreate(BaseModel):
     source_type:Literal['reference','saved']
@@ -190,7 +190,7 @@ class CareTaskUpdate(BaseModel):
 class AnalysisInput(BaseModel):
     source_type:Literal['reference','saved']
     source_key:str=Field(min_length=1,max_length=140)
-    model:Literal['both','xgboost','deep_learning']='both'
+    model:Literal['both','xgboost','deep_learning']='deep_learning'
     data:dict
 
 class ClinicalDecisionInput(BaseModel):
@@ -303,7 +303,7 @@ def password_change(body:ChangePassword,response:Response,u=Depends(admin_write)
 
 @app.get('/api/config')
 def config(u=Depends(admin)):
-    return {'fields':FORMS,'features':assets()['features'],'cohorts':list(COHORTS),'total_reference':len(REFERENCE),'models':['xgboost','deep_learning']}
+    return {'fields':FORMS,'features':assets()['features'],'cohorts':list(COHORTS),'total_reference':len(REFERENCE),'models':['deep_learning']}
 
 @app.get('/api/reference')
 def reference(cohort:str|None=None,offset:int=0,limit:int=50,u=Depends(admin)):
@@ -838,7 +838,7 @@ def predict(body:PredictInput,u=Depends(admin_write)):
     return {'predictions':{kind:infer(kind,row) for kind in model_names(body.model)},'warnings':check_data(row)}
 
 @app.post('/api/patients/{id}/predict')
-def predict_saved(id:int,model:str='both',u=Depends(admin_write)):
+def predict_saved(id:int,model:str='deep_learning',u=Depends(admin_write)):
     with SessionLocal.begin() as db:
         p=db.get(Patient,id)
         if not p:raise HTTPException(404,'Patient introuvable')
